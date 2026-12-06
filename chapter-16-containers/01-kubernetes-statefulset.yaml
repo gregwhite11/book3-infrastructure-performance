@@ -1,0 +1,62 @@
+# SQL Server Infrastructure Performance Optimization (Greg White)
+# Chapter 16: SQL Server in Containers and Kubernetes
+# Section: Kubernetes StatefulSet
+# As printed in the book. Read it and test it on a non-production server before you rely on it.
+
+# SQL Server StatefulSet with proper resource specs
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mssql
+spec:
+  serviceName: "mssql"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mssql
+  template:
+    metadata:
+      labels:
+        app: mssql
+    spec:
+      containers:
+      - name: mssql
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        ports:
+        - containerPort: 1433
+        env:
+        - name: ACCEPT_EULA
+          value: "Y"
+        - name: MSSQL_MEMORY_LIMIT_MB
+          value: "12288"
+        - name: MSSQL_AGENT_ENABLED
+          value: "true"
+        resources:
+          requests:          # Guaranteed minimum
+            memory: "14Gi"
+            cpu: "4"
+          limits:            # Hard ceiling
+            memory: "14Gi"   # Match requests for production SQL
+            cpu: "4"
+        volumeMounts:
+        - name: mssql-data
+          mountPath: /var/opt/mssql/data
+        - name: mssql-log
+          mountPath: /var/opt/mssql/log
+  volumeClaimTemplates:
+  - metadata:
+      name: mssql-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: premium-ssd
+      resources:
+        requests:
+          storage: 100Gi
+  - metadata:
+      name: mssql-log
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: premium-ssd
+      resources:
+        requests:
+          storage: 50Gi
